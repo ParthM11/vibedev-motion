@@ -3,21 +3,24 @@ import { useEffect, useRef } from 'react';
 import { usePhysics } from '../physics/PhysicsProvider';
 
 export interface UseVibeInViewOptions extends UseInViewOptions {
-  physicsImpulse?: number; // Momentary force on entry
+  physicsImpulse?: number; // Momentary force on entry (world units)
   physicsGravity?: number; // Momentary gravity shift on entry
   direction?: 'up' | 'down' | 'left' | 'right';
 }
 
 /**
- * useVibeInView: A hook that monitors element visibility in the viewport
- * and can trigger physics-based impulses or events.
+ * useVibeInView: monitors element visibility and can trigger
+ * physics-based impulses or a temporary gravity shift.
+ *
+ * NOTE: the impulse/gravity shift is applied to the whole world
+ * ("shockwave" semantics) — it is a global effect, not per-body.
  */
 export function useVibeInView(ref: React.RefObject<any>, options: UseVibeInViewOptions = {}) {
-  const { 
-    physicsImpulse = 0, 
-    physicsGravity = 0, 
+  const {
+    physicsImpulse = 0,
+    physicsGravity = 0,
     direction = 'up',
-    ...framerOptions 
+    ...framerOptions
   } = options;
 
   const isInView = useFramerInView(ref, framerOptions);
@@ -26,32 +29,35 @@ export function useVibeInView(ref: React.RefObject<any>, options: UseVibeInViewO
 
   useEffect(() => {
     if (isInView && !hasTriggered.current && world) {
-      // Find the rigid body associated with this ref (if any)
-      // This is a bit tricky, we might need a registry of refs to bodies
-      // For now, let's just trigger a global impulse or gravity shift
-      
       if (physicsImpulse !== 0) {
-        const force = { 
-            x: direction === 'left' ? -physicsImpulse : direction === 'right' ? physicsImpulse : 0,
-            y: direction === 'up' ? -physicsImpulse : direction === 'down' ? physicsImpulse : 0
+        /* world space is y-up: screen 'up' == +y, 'down' == -y */
+        const force = {
+          x: direction === 'left' ? -physicsImpulse : direction === 'right' ? physicsImpulse : 0,
+          y: direction === 'up' ? physicsImpulse : direction === 'down' ? -physicsImpulse : 0,
         };
-        
-        // This is a global 'shockwave' effect
-        world.forEachRigidBody((body) => {
-          if (body.bodyType() === 0) { // Dynamic
-            body.applyImpulse(force, true);
+
+        /* Rapier 0.11: body methods can't be called inside
+           forEachRigidBody (borrow aliasing) — collect handles first. */
+        const handles: number[] = [];
+        world.forEachRigidBody((body) => handles.push(body.handle));
+        for (const h of handles) {
+          const body = world.getRigidBody(h);
+          if (body.bodyType() === 0 /* Dynamic */) {
+            const m = body.mass();
+            body.applyImpulse({ x: force.x * m, y: force.y * m }, true);
           }
-        });
+        }
       }
 
       if (physicsGravity !== 0) {
-        const originalGravity = world.gravity;
-        const shift = direction === 'up' ? { x: 0, y: physicsGravity } : { x: 0, y: -physicsGravity };
-        world.gravity = shift;
-        
-        setTimeout(() => {
-            world.gravity = originalGravity;
-        }, 500); // Temporary gravity shift
+        const originalGravity = { ...world.gravity };
+        const g = direction === 'up' ? physicsGravity : direction === 'down' ? -physicsGravity : 0;
+        world.gravity = { x: originalGravity.x, y: originalGravity.y + g };
+
+        const t = setTimeout(() => {
+          world.gravity = originalGravity;
+        }, 500);
+        return () => clearTimeout(t);
       }
 
       if (framerOptions.once) {

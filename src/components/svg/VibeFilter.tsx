@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React from 'react';
 import { motion, useTransform } from 'framer-motion';
 import { useVibeScroll } from '../../hooks/useVibeScroll';
 
@@ -7,28 +7,28 @@ export interface VibeTurbulenceProps {
   baseFrequency?: number;
   numOctaves?: number;
   seed?: number;
+  /** How strongly scroll velocity excites the turbulence (0..1-ish). */
   reactivity?: number;
 }
 
 /**
- * VibeTurbulence: A physics-linked SVG turbulence filter.
- * The distortion frequency increases with scroll velocity.
+ * VibeTurbulence: an SVG turbulence filter whose distortion frequency is
+ * driven by scroll velocity — scrolling literally "agitates" the filter.
  */
 export const VibeTurbulence: React.FC<VibeTurbulenceProps> = ({
   id,
   baseFrequency = 0.05,
   numOctaves = 2,
   seed = 1,
-  reactivity = 0.005
+  reactivity = 0.6,
 }) => {
   const { velocity } = useVibeScroll();
-  
-  // Link frequency to scroll velocity
-  const frequency = useTransform(
-    velocity.y,
-    [-1000, 1000],
-    [baseFrequency + reactivity, baseFrequency + reactivity]
-  );
+
+  /* |velocity| (px/frame) -> 0..1 excitation -> frequency multiplier */
+  const frequency = useTransform(velocity.y, (v) => {
+    const excitation = Math.min(Math.abs(v) / 25, 1);
+    return baseFrequency * (1 + excitation * reactivity * 4);
+  });
 
   return (
     <filter id={id}>

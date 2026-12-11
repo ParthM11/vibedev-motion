@@ -4,7 +4,7 @@ import { vibe, VibeProvider, PhysicsProvider, useGravityUI } from '../index';
 import { getGridFormation, getVortexFormation, getWaveFormation, getSynthronFormation, Formation, Point } from './formations';
 import './showcase.css';
 
-const Particle = ({ target, id }: { target: Point; id: number }) => {
+const Particle = ({ target, id, offsetX, offsetY }: { target: Point; id: number; offsetX: number; offsetY: number }) => {
   return (
     <vibe.div
       physics="dynamic"
@@ -23,11 +23,9 @@ const Particle = ({ target, id }: { target: Point; id: number }) => {
         margin: 0,
         backdropFilter: 'blur(4px)',
         position: 'absolute',
-        left: '50%',
-        top: '50%',
       }}
-      // This maps the particle to its formation target
-      animate={{ x: target.x, y: target.y }}
+      // Formation coordinates are centre-origin; convert to container px
+      animate={{ x: target.x + offsetX, y: target.y + offsetY }}
     />
   );
 };
@@ -103,7 +101,13 @@ export const KineticConstellation = () => {
       <VibeProvider transition={{ type: 'spring', visualDuration: 0.6, bounce: 0.2 }}>
         <PhysicsProvider>
           {targets.map((target, i) => (
-            <Particle key={i} target={target} id={i} />
+            <Particle
+              key={i}
+              target={target}
+              id={i}
+              offsetX={dimensions.width / 2}
+              offsetY={dimensions.height / 2}
+            />
           ))}
         </PhysicsProvider>
       </VibeProvider>

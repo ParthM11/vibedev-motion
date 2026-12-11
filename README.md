@@ -12,6 +12,18 @@ VibeDev Motion isn't just an animation library; it's a **Kinetic UI Operating Sy
 npm install vibedev-motion @dimforge/rapier2d framer-motion
 ```
 
+> **Providers are optional.** Wrap your app once to enable physics:
+>
+> ```tsx
+> import { VibeProvider, PhysicsProvider } from 'vibedev-motion';
+>
+> <VibeProvider initialVibe="apple">
+>   <PhysicsProvider>{children}</PhysicsProvider>
+> </VibeProvider>
+> ```
+>
+> Without them, `vibe.*` components behave exactly like `motion.*` — physics upgrades transparently once the Rapier WASM world is ready. `VibeProvider` alone (no `PhysicsProvider`) still gives you theme-driven springs.
+
 ---
 
 ## 🏗️ The Dual-Core Architecture

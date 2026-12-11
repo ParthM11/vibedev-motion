@@ -1,82 +1,162 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { usePhysics } from '../physics/PhysicsProvider';
-import * as RAPIER from '@dimforge/rapier2d';
+import { RigidBodyDesc, ColliderDesc, RigidBody, JointData, Vector } from '@dimforge/rapier2d';
+import { PIXELS_PER_UNIT, pxToWorldX, pxToWorldY, worldToPxX, worldToPxY } from '../physics/constants';
 
 /**
- * SVGPhysics: A specialized component that turns an SVG path into
- * a series of physical segments (rope-like).
+ * Sample an SVG path string into evenly-spaced points using the browser's
+ * own SVG geometry engine. Returns null on SSR or for invalid paths.
+ */
+function sampleSvgPath(d: string, count: number): { x: number; y: number }[] | null {
+  if (typeof document === 'undefined' || !d) return null;
+  try {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', d);
+    // Must be rendered for some engines to measure; appending is cheap.
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.position = 'absolute';
+    svg.style.width = '0';
+    svg.style.height = '0';
+    svg.style.overflow = 'hidden';
+    svg.appendChild(el);
+    document.body.appendChild(svg);
+    const len = el.getTotalLength();
+    const pts: { x: number; y: number }[] = [];
+    if (len > 0) {
+      for (let i = 0; i < count; i++) {
+        const p = el.getPointAtLength((len * i) / (count - 1));
+        pts.push({ x: p.x, y: p.y });
+      }
+    }
+    document.body.removeChild(svg);
+    return pts.length ? pts : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * SVGPhysics: turns an SVG path into a physical chain.
+ *
+ * Sampled points along `path` become Rapier bodies joined by rope
+ * constraints — a real simulated chain/rope. `onUpdate` receives the
+ * points in SVG user units each frame for rendering.
  */
 export const SVGPhysics: React.FC<{
   path: string;
   segmentCount?: number;
   physics?: boolean;
-  intensity?: number;
+  /** Per-body gravity scale (1 = world gravity). */
   gravity?: number;
-  onUpdate?: (points: { x: number, y: number }[]) => void;
-}> = ({ path, segmentCount = 12, physics = true, intensity = 1.0, gravity = 1, onUpdate }) => {
-  const { world } = usePhysics();
-  const [bodies, setBodies] = useState<RAPIER.RigidBody[]>([]);
-  const frameRef = useRef<number>();
+  /** Initial velocity jitter in world units. */
+  intensity?: number;
+  /** Pin both ends of the chain. Default true. */
+  anchorEnds?: boolean;
+  onUpdate?: (points: { x: number; y: number }[]) => void;
+}> = ({ path, segmentCount = 12, physics = true, gravity = 1, intensity = 0, anchorEnds = true, onUpdate }) => {
+  const { world, pixelsPerUnit, subscribe } = usePhysics();
+  const [bodies, setBodies] = useState<RigidBody[]>([]);
+  const bodiesRef = useRef<RigidBody[]>([]);
+  const ppu = pixelsPerUnit || PIXELS_PER_UNIT;
+  bodiesRef.current = bodies;
 
+  /* ---------------- build the chain ---------------- */
   useEffect(() => {
     if (!world || !physics) return;
 
-    // 1. Simple path parsing (for demonstration, we assume a line or simple curve)
-    // In a production scenario, we'd use 'svg-path-properties' or similar.
-    const segments: RAPIER.RigidBody[] = [];
-    const step = 100 / segmentCount;
+    const count = Math.max(2, segmentCount);
+    const sampled = sampleSvgPath(path, count);
 
-    for (let i = 0; i <= segmentCount; i++) {
-        const isFirst = i === 0;
-        const type = isFirst ? RAPIER.RigidBodyType.Fixed : RAPIER.RigidBodyType.Dynamic;
-        
-        const bodyDesc = new RAPIER.RigidBodyDesc(type)
-            .setTranslation(i * step * 0.1, -i * 0.05)
+    /* fallback: straight horizontal line if path parsing unavailable */
+    const pts =
+      sampled ??
+      Array.from({ length: count }, (_, i) => ({
+        x: (i * 100) / (count - 1),
+        y: 0,
+      }));
+
+    const bodies: RigidBody[] = [];
+    const worldPts = pts.map((p) => ({
+      x: pxToWorldX(p.x, ppu),
+      y: pxToWorldY(p.y, ppu),
+    }));
+
+    worldPts.forEach((p, i) => {
+      const isAnchor = anchorEnds && (i === 0 || i === count - 1);
+      const desc = isAnchor
+        ? RigidBodyDesc.fixed().setTranslation(p.x, p.y)
+        : RigidBodyDesc.dynamic()
+            .setTranslation(p.x, p.y)
             .setLinearDamping(0.5)
-            .setAngularDamping(0.5);
-            
-        const body = world.createRigidBody(bodyDesc);
-        
-        const colliderDesc = RAPIER.ColliderDesc.ball(0.1)
-            .setRestitution(0.5)
-            .setFriction(0.5);
-        world.createCollider(colliderDesc, body);
-        
-        segments.push(body);
+            .setAngularDamping(0.5)
+            .setGravityScale(gravity);
 
-        // Connect to previous segment
-        if (i > 0) {
-            const prevBody = segments[i - 1];
-            const params = RAPIER.JointData.revolute({ x: 0, y: 0 }, { x: -step * 0.1, y: 0.05 });
-            world.createImpulseJoint(params, prevBody, body, true);
-        }
+      const body = world.createRigidBody(desc);
+      const collider = ColliderDesc.ball(0.06 / (ppu / 100)).setRestitution(0.4).setFriction(0.4);
+      world.createCollider(collider, body);
+
+      if (!isAnchor && intensity > 0) {
+        body.applyImpulse(
+          {
+            x: (Math.random() - 0.5) * intensity,
+            y: (Math.random() - 0.5) * intensity,
+          },
+          true
+        );
+      }
+      bodies.push(body);
+    });
+
+    /* revolute joints between neighbours, anchored at each downstream
+       body's spawn point — the chain can swing but not separate */
+    for (let i = 1; i < bodies.length; i++) {
+      const prev = worldPts[i - 1];
+      const curr = worldPts[i];
+      try {
+        const joint = JointData.revolute(
+          { x: curr.x - prev.x, y: curr.y - prev.y } as Vector,
+          { x: 0, y: 0 } as Vector
+        );
+        world.createImpulseJoint(joint, bodies[i - 1], bodies[i], true);
+      } catch {
+        /* joint creation failed — chain still simulates loosely */
+      }
     }
 
-    setBodies(segments);
+    setBodies(bodies);
 
     return () => {
-      segments.forEach((body) => world.removeRigidBody(body));
+      bodies.forEach((b) => {
+        try {
+          world.removeRigidBody(b);
+        } catch {
+          /* noop */
+        }
+      });
+      setBodies([]);
     };
-  }, [world, physics, segmentCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [world, physics, path, segmentCount, gravity, intensity, anchorEnds, ppu]);
 
-  // Sync physics to visual points
+  /* ---------------- sync points to SVG space ---------------- */
   useEffect(() => {
-    if (!bodies.length || !onUpdate) return;
+    if (!bodies.length || !onUpdate || !subscribe) return;
 
     const sync = () => {
-        const points = bodies.map(b => {
-            const t = b.translation();
-            return { x: t.x * 100, y: -t.y * 100 }; // Convert back to SVG space
-        });
-        onUpdate(points);
-        frameRef.current = requestAnimationFrame(sync);
+      const list = bodiesRef.current;
+      if (!list.length) return;
+      onUpdate(
+        list.map((b) => {
+          const t = b.translation();
+          return { x: worldToPxX(t.x, ppu), y: worldToPxY(t.y, ppu) };
+        })
+      );
     };
 
+    /* fire once immediately, then every physics frame */
     sync();
-    return () => {
-        if (frameRef.current) cancelAnimationFrame(frameRef.current);
-    };
-  }, [bodies, onUpdate]);
+    return subscribe(sync);
+  }, [bodies, onUpdate, subscribe, ppu]);
 
-  return null; // Logic-only component
+  return null; // logic-only component
 };
