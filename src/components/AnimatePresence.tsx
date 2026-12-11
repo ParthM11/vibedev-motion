@@ -17,22 +17,28 @@ export const VibeAnimatePresence: React.FC<
     }
   >
 > = ({ children, physicsExit, ...props }) => {
-  return (
-    <FramerAnimatePresence {...props}>
-      {React.Children.map(children, (child) => {
-        if (
-          physicsExit &&
-          React.isValidElement(child) &&
-          (child.type as any)?.__isVibe
-        ) {
-          return React.cloneElement(child as React.ReactElement<any>, {
-            physicsExit: true,
-          });
-        }
-        return child;
-      })}
-    </FramerAnimatePresence>
-  );
+  /* NOTE: React.Children.map re-keys children (position-prefixed escaped
+     keys), which breaks AnimatePresence's key-based exit tracking and
+     leaves exiting ghosts mounted forever. forEach + cloneElement keeps
+     the original keys intact. */
+  const mapped: React.ReactNode[] = [];
+  React.Children.forEach(children, (child) => {
+    if (
+      physicsExit &&
+      React.isValidElement(child) &&
+      (child.type as any)?.__isVibe
+    ) {
+      mapped.push(
+        React.cloneElement(child as React.ReactElement<any>, {
+          physicsExit: true,
+        })
+      );
+    } else {
+      mapped.push(child);
+    }
+  });
+
+  return <FramerAnimatePresence {...props}>{mapped}</FramerAnimatePresence>;
 };
 
 export const AnimatePresence = VibeAnimatePresence;

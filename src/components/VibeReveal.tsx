@@ -31,9 +31,11 @@ export function VibeReveal({
       scale: 1,
       filter: 'none',
       transition: {
-        ...vibe.physics,
+        type: 'spring',
+        stiffness: vibe.physics.stiffness,
+        damping: vibe.physics.damping,
+        mass: vibe.physics.mass,
         delay,
-        duration: vibe.type === 'apple' ? 0.8 : 0.4,
       },
     },
   };

@@ -26,7 +26,8 @@ export const VibeProgress: React.FC<VibeProgressProps> = ({
       style={{
         scaleX: scrollYProgress,
         transformOrigin: '0%',
-        backgroundColor: color,
+        /* `background` (not backgroundColor) so gradients work too */
+        background: color,
         height,
         position: 'fixed',
         top: position === 'top' ? 0 : 'auto',
@@ -34,7 +35,6 @@ export const VibeProgress: React.FC<VibeProgressProps> = ({
         left: 0,
         right: 0,
         zIndex: 9999,
-        boxShadow: `0 0 20px ${color}44`
       }}
     />
   );

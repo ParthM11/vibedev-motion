@@ -273,6 +273,10 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
       measureDragBox
     );
 
+    /* presence must be known before layout sync so exiting elements
+       stop chasing layout targets (and don't block AnimatePresence) */
+    const [isPresent, safeToRemove] = usePresence();
+
     /* ---------- layout (Impulse-FLIP) ---------- */
     const layoutApi = usePhysicalLayout({
       body,
@@ -283,9 +287,10 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
       transition: mergedTransition,
       elementRef: innerRef,
       placeholderRef,
-      physicsMode: provisionalPhysicsMode && !isSVG,
+      physicsMode: provisionalPhysicsMode && !isSVG && isPresent,
       draggingRef: dragApi.draggingRef,
       pixelsPerUnit: ppu,
+      isPresent,
     });
     layoutSyncRef.current = layoutApi.syncTarget;
 
@@ -365,7 +370,6 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
     ]);
 
     /* ---------- physicsExit ---------- */
-    const [isPresent, safeToRemove] = usePresence();
     const exitFiredRef = useRef(false);
     useEffect(() => {
       if (isPresent) {
@@ -374,9 +378,17 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
       }
       if (exitFiredRef.current) return;
       exitFiredRef.current = true;
+      /* Unconditional fallback — presence must ALWAYS resolve, even if
+         the body is missing or the eject check never fires. */
+      const fallback = setTimeout(() => safeToRemove(), 1800);
 
-      /* Only intercept when we actually have a body to eject. */
-      if (!(physicsExit && activePhysicsMode && body)) return;
+      /* Physics mode: eject the body and unmount on viewport exit.
+         Non-physics: nothing to eject — the injected exit fade (or the
+         user's own exit) resolves presence normally; the fallback timer
+         remains as a backstop. */
+      if (!(physicsExit && activePhysicsMode && body)) {
+        return () => clearTimeout(fallback);
+      }
 
       const dir = Math.random() > 0.5 ? 1 : -1;
       /* screen-down exit => positive pixel impulse (y flips to world -y) */
@@ -387,18 +399,23 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
         /* noop */
       }
 
-      /* Unmount once the body leaves the viewport (or as a fallback). */
+      /* Unmount once the element leaves the viewport — measured in real
+         viewport coordinates via getBoundingClientRect (body.translation
+         is container-space and can't be compared to innerHeight). */
+      const el = innerRef.current;
       const start = performance.now();
       const check = () => {
-        const t = body.translation();
-        const screenY = -t.y * ppu;
-        if (screenY > window.innerHeight + 400 || performance.now() - start > 1600) {
+        const r = el?.getBoundingClientRect();
+        const offscreen = r ? r.top > window.innerHeight + 200 : false;
+        if (offscreen || performance.now() - start > 1600) {
+          clearTimeout(fallback);
           safeToRemove();
           return;
         }
         requestAnimationFrame(check);
       };
       requestAnimationFrame(check);
+      return () => clearTimeout(fallback);
     }, [isPresent, physicsExit, activePhysicsMode, body, applyImpulsePx, ppu, safeToRemove]);
 
     /* ---------- placeholder visibility ---------- */
@@ -458,7 +475,14 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
       initial,
       exit:
         physicsExit && !exit
-          ? { opacity: 0, transition: { duration: 1.5, ease: 'linear' } }
+          ? {
+              opacity: 0,
+              /* physics mode: presence must stay alive while the body
+                 ejects — safeToRemove cuts this short on viewport exit */
+              transition: activePhysicsMode
+                ? { duration: 1.7, ease: 'linear' }
+                : { duration: 0.6, ease: 'easeOut' },
+            }
           : exit,
       whileHover: (rest as any).whileHover,
       whileTap: (rest as any).whileTap,
@@ -502,10 +526,14 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
         {needsPlaceholder && (
           <div ref={placeholderRef} aria-hidden style={placeholderStyle} />
         )}
+        {/* layout props must NEVER reach framer once physics is intended —
+            even during the provisional window before `body` exists.
+            MeasureLayout registers a usePresence id that can never be
+            completed, which permanently ghosts AnimatePresence exits. */}
         <Component
           {...rest}
           {...sanitizedProps}
-          {...(!activePhysicsMode && layout !== undefined ? { layout, layoutId } : {})}
+          {...(!physicsRequested && layout !== undefined ? { layout, layoutId } : {})}
           {...(!activePhysicsMode && drag
             ? {
                 drag,
@@ -517,8 +545,8 @@ export const VibeMotion = React.forwardRef<any, VibeMotionProps>(
                 dragControls,
               }
             : {})}
-          {...(!activePhysicsMode && layoutScroll !== undefined ? { layoutScroll } : {})}
-          {...(!activePhysicsMode && layoutRoot !== undefined ? { layoutRoot } : {})}
+          {...(!physicsRequested && layoutScroll !== undefined ? { layoutScroll } : {})}
+          {...(!physicsRequested && layoutRoot !== undefined ? { layoutRoot } : {})}
           viewport={viewport}
           transition={mergedTransition as any}
           style={mergedStyle}

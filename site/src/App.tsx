@@ -13,6 +13,41 @@ import { ExitList, ReorderDemo, RevealStack } from './demos/lists';
 import { SvgChain, ParticleMorph, ScrollZone } from './demos/fx';
 
 /* ------------------------------------------------------------------ */
+/*  Nav + ticker                                                       */
+/* ------------------------------------------------------------------ */
+function Nav() {
+  return (
+    <nav className="nav">
+      <div className="container nav-inner">
+        <a className="logo" href="#top"><span className="logo-mark" />vibedev-motion</a>
+        <div className="nav-links">
+          <a href="#playground">playground</a>
+          <a href="/examples">examples</a>
+          <a href="#features">features</a>
+          <a href="#install">install</a>
+          <a href="#api">api</a>
+        </div>
+        <a className="nav-cta" href="#install">npm i vibedev-motion</a>
+      </div>
+    </nav>
+  );
+}
+
+function Ticker() {
+  const words = ['rigid-body physics', 'impulse-flip', 'rapier wasm', '60hz fixed-step', 'motionvalues', 'zero re-renders', 'cursor gravity', 'physics exits'];
+  const row = [...words, ...words];
+  return (
+    <div className="ticker">
+      <div className="ticker-track">
+        {row.map((w, i) => (
+          <span key={i}>{i % 2 === 0 ? <b>{w}</b> : w}<span style={{ margin: '0 28px', color: 'var(--border)' }}>✦</span></span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
 /*  Hero — live physics playground right in the header                */
 /* ------------------------------------------------------------------ */
 function HeroOrbs() {
@@ -65,7 +100,7 @@ function HeroOrbs() {
 
 function Hero() {
   return (
-    <header className="hero">
+    <header className="hero" id="top">
       <div className="container">
         <div className="hero-badge"><span className="dot" /> v1.25 · rapier wasm · framer motion</div>
         <h1>
@@ -115,7 +150,7 @@ function Playground() {
     <section className="section" id="playground">
       <div className="container">
         <div className="section-head">
-          <div className="section-tag">// live demos — every one is the real library</div>
+          <div className="section-tag">01 // live demos — every one is the real library</div>
           <h2>The Playground</h2>
           <p>Everything below is running on the actual <code>vibedev-motion</code> package installed from this repo. No mocks.</p>
         </div>
@@ -171,7 +206,7 @@ function HorizontalGallery() {
     <section style={{ padding: '40px 0 90px' }}>
       <div className="container">
         <div className="section-head" style={{ marginBottom: 30 }}>
-          <div className="section-tag">// scroll choreography</div>
+          <div className="section-tag">02 // scroll choreography</div>
           <h2 style={{ fontSize: '1.7rem' }}>Pinned horizontal scroll</h2>
         </div>
         <VibeHorizontalScroll intensity={1} gap={24} containerHeight="260vh">
@@ -204,7 +239,7 @@ function Features() {
     <section className="section" id="features" style={{ paddingTop: 40 }}>
       <div className="container">
         <div className="section-head">
-          <div className="section-tag">// why vibedev</div>
+          <div className="section-tag">03 // why vibedev</div>
           <h2>Not a wrapper. An engine.</h2>
           <p>motion.dev orchestrates tweens. VibeDev Motion orchestrates forces.</p>
         </div>
@@ -247,7 +282,7 @@ function Install() {
     <section className="section" id="install" style={{ paddingTop: 30 }}>
       <div className="container">
         <div className="section-head">
-          <div className="section-tag">// get started</div>
+          <div className="section-tag">04 // get started</div>
           <h2>Three components. Infinite physics.</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 22 }}>
@@ -303,7 +338,7 @@ function ApiSection() {
     <section className="section" id="api" style={{ paddingTop: 20 }}>
       <div className="container">
         <div className="section-head">
-          <div className="section-tag">// api surface</div>
+          <div className="section-tag">05 // api surface</div>
           <h2>Everything is typed, everything is tree-shakeable</h2>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 22 }}>
@@ -350,9 +385,11 @@ export default function App() {
   return (
     <VibeProvider initialVibe="apple">
       <PhysicsProvider>
-        <VibeProgress color="linear-gradient(90deg, var(--accent), var(--accent-2))" height={3} />
+        <VibeProgress color="linear-gradient(90deg, var(--acid), var(--accent-2))" height={3} />
         <ScrollPhysics intensity={0.5} />
+        <Nav />
         <Hero />
+        <Ticker />
         <Playground />
         <HorizontalGallery />
         <Features />

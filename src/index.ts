@@ -21,6 +21,8 @@ export * from './motion/SVGPhysics';
 export * from './physics/PhysicsProvider';
 export * from './types';
 export * from './presets';
+export { springToCss, springToTransition } from './utils/cssSpring';
 
-// Re-export Framer Motion primitives under 'motion' (excluding AnimatePresence to avoid conflict)
-export * from './motion';
+// Re-export the full Framer Motion API. Explicit local exports above take
+// precedence over star-exported names (AnimatePresence, Reorder, ...).
+export * from 'framer-motion';

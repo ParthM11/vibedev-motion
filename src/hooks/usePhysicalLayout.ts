@@ -22,6 +22,8 @@ export interface PhysicalLayoutOptions {
   physicsMode: boolean;
   /** Shared "someone is dragging" flag — layout must not fight the pointer. */
   draggingRef?: React.RefObject<boolean>;
+  /** False while the element is exiting — layout sync must stand down. */
+  isPresent?: boolean;
   pixelsPerUnit?: number;
 }
 
@@ -56,6 +58,7 @@ export function usePhysicalLayout(options: PhysicalLayoutOptions) {
     placeholderRef,
     physicsMode,
     draggingRef,
+    isPresent = true,
     pixelsPerUnit = PIXELS_PER_UNIT,
   } = options;
 
@@ -156,7 +159,7 @@ export function usePhysicalLayout(options: PhysicalLayoutOptions) {
   /* Every commit: re-assert the layout target (reorder/resize/mount).
    * Skipped while the user is dragging so the pointer owns the target. */
   useLayoutEffect(() => {
-    if (!physicsMode || !layout) return;
+    if (!physicsMode || !layout || !isPresent) return;
     if (draggingRef?.current) return;
     syncPhysicsTarget();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +168,7 @@ export function usePhysicalLayout(options: PhysicalLayoutOptions) {
   /* ---------- motion-mode: classic FLIP ---------- */
 
   useLayoutEffect(() => {
-    if (physicsMode || !layout) return;
+    if (physicsMode || !layout || !isPresent) return;
     const el = elementRef.current;
     if (!el) return;
 

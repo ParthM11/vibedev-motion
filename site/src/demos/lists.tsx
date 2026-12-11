@@ -12,8 +12,10 @@ export function ExitList() {
   );
   const nextId = React.useRef(items.length);
 
-  const add = () =>
-    setItems((p) => [...p, { id: nextId.current++, label: `Payload ${String.fromCharCode(65 + (nextId.current % 26))}` }]);
+  const add = () => {
+    const id = nextId.current++;
+    setItems((p) => [...p, { id, label: `Payload ${String.fromCharCode(65 + (id % 26))}` }]);
+  };
   const remove = (id: number) => setItems((p) => p.filter((i) => i.id !== id));
 
   return (

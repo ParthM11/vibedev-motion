@@ -128,11 +128,8 @@ export const PhysicsProvider: React.FC<PhysicsProviderProps> = ({
           }
         });
         frameCount.current++;
-      } catch (e) {
-        /* the loop must never die — record once for debugging */
-        if (!(window as any).__VIBE_LOOP_ERROR__) {
-          (window as any).__VIBE_LOOP_ERROR__ = String(e);
-        }
+      } catch {
+        /* the loop must never die — a poisoned step is skipped, not fatal */
       }
 
       rafRef.current = requestAnimationFrame(loop);
@@ -160,21 +157,6 @@ export const PhysicsProvider: React.FC<PhysicsProviderProps> = ({
       } catch {
         /* noop */
       }
-    };
-  }, []);
-
-  /* debug/testing handle */
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      (window as any).__VIBE_PHYSICS__ = {
-        get world() { return worldRef.current; },
-        get ready() { return !!worldRef.current; },
-        get subs() { return subsRef.current.size; },
-        get frames() { return frameCount.current; },
-      };
-    }
-    return () => {
-      if (typeof window !== 'undefined') delete (window as any).__VIBE_PHYSICS__;
     };
   }, []);
 

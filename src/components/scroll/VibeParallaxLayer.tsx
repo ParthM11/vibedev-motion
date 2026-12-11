@@ -23,11 +23,11 @@ export const VibeParallaxLayer: React.FC<VibeParallaxLayerProps> = ({
   
   // Higher depth value means more movement (closer to viewer)
   const y = useTransform(
-    scrollYProgress, 
-    [0, 1], 
-    [-intensity * depth, intensity * depth]
+    scrollYProgress,
+    [0, 1],
+    [-intensity * depth + offset, intensity * depth + offset]
   );
-  
+
   const rotate = useTransform(
     scrollYProgress,
     [0, 1],
@@ -39,7 +39,6 @@ export const VibeParallaxLayer: React.FC<VibeParallaxLayerProps> = ({
       style={{
         y,
         rotate,
-        translateY: offset,
       }}
       transition={{ type: 'spring', stiffness: 50, damping: 20 }}
     >

@@ -1,0 +1,19 @@
+{
+  "app\\examples\\page.tsx -> ./ExamplesClient": {
+    "id": 27,
+    "files": [
+      "static/chunks/279.40da67de0dff4bf2.js",
+      "static/chunks/648.61c2ad375fea38ab.js",
+      "static/chunks/302.78ea5f445cc5202f.js",
+      "static/chunks/27.33216fc314f7facd.js"
+    ]
+  },
+  "app\\page.tsx -> ../src/App": {
+    "id": 2965,
+    "files": [
+      "static/chunks/279.40da67de0dff4bf2.js",
+      "static/chunks/302.78ea5f445cc5202f.js",
+      "static/chunks/965.4af5acf9b09efc8d.js"
+    ]
+  }
+}
